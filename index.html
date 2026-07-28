@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSI 과학 수업: 모의 AI 면접 체험</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Noto Sans KR', 'sans-serif'] },
+                    colors: {
+                        sky: { 50: '#f0f9ff', 100: '#e0f2fe', 500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1' },
+                        blue: { 500: '#3b82f6', 600: '#2563eb' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .webcam-overlay { background: linear-gradient(180deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 50%, rgba(0,0,0,0.5) 100%); }
+        .scan-line { height: 2px; background: rgba(14, 165, 233, 0.6); box-shadow: 0 0 8px #0ea5e9; animation: scan 3s ease-in-out infinite alternate; }
+        @keyframes scan { 0% { top: 10%; } 100% { top: 85%; } }
+        
+        /* 3x3 Grid for Figure Rotation & Cat game */
+        .grid-3x3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+        .cell { aspect-ratio: 1; border-radius: 4px; transition: all 0.2s; }
+        .cell-filled { background-color: #0ea5e9; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+        .cell-empty { background-color: #e2e8f0; }
+        .cell-cat { background-color: #fef08a; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+        
+        /* 4x4 Grid for Pathfinding */
+        .grid-4x4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; max-width: 300px; margin: 0 auto; }
+        .path-cell { aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background-color: #f1f5f9; border: 2px solid #e2e8f0; }
+        .path-wall { background-color: #94a3b8; border-color: #64748b; }
+        .path-start { background-color: #bbf7d0; border-color: #22c55e; }
+        .path-end { background-color: #fecdd3; border-color: #f43f5e; }
+        .path-player { background-color: #bae6fd; border-color: #0ea5e9; font-size: 1.8rem; transform: scale(1.1); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); z-index: 10;}
+    </style>
+</head>
+<body class="bg-sky-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+    <header class="border-b border-sky-200 bg-white sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-400 to-blue-500 flex items-center justify-center font-bold text-xl text-white shadow-md">
+                    <i class="fa-solid fa-user-astronaut"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-sky-100 text-sky-700 text-xs px-2 py-0.5 rounded-full font-bold">학생용 모의 체험</span>
+                    </div>
+                    <h1 class="text-lg font-bold text-slate-800 tracking-tight">AI 면접, 과연 공정한가?</h1>
+                </div>
+            </div>
+            <button onclick="location.reload()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg transition font-bold">
+                <i class="fa-solid fa-rotate-right mr-1"></i> 처음으로
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 flex flex-col gap-6">
+
+        <section id="step-1" class="flex flex-col gap-6">
+            <div class="bg-white p-8 rounded-3xl border border-sky-100 shadow-xl text-center space-y-6 mt-10">
+                <div class="w-24 h-24 bg-sky-100 rounded-full flex items-center justify-center mx-auto text-sky-500 text-5xl">
+                    <i class="fa-solid fa-robot"></i>
+                </div>
+                <div class="space-y-2">
+                    <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800">모의 AI 면접 체험하기</h2>
+                    <p class="text-slate-500 text-sm md:text-base">
+                        특목고 입시와 기업 채용에서 사용하는 AI 면접 시스템을 직접 체험해봅시다.<br>
+                        여러분의 인지 능력과 무의식적 행동 패턴이 실시간으로 분석됩니다.
+                    </p>
+                </div>
+                <div class="max-w-md mx-auto">
+                    <label class="block text-sm font-bold text-slate-700 mb-2 text-left">지원자 이름</label>
+                    <input type="text" id="student-name" placeholder="이름을 입력하세요 (예: 김과학)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-slate-800 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200">
+                </div>
+                <button onclick="goToGameSelection()" class="mt-4 px-10 py-4 bg-sky-500 hover:bg-sky-600 text-white font-bold text-lg rounded-2xl shadow-lg transition transform hover:-translate-y-1">
+                    신역량 검사(게임) 시작하기 <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </section>
+
+        <section id="step-2" class="hidden flex-col gap-6">
+            <div class="bg-white p-6 md:p-8 rounded-3xl border border-sky-100 shadow-lg space-y-6">
+                <div>
+                    <h2 class="text-xl md:text-2xl font-extrabold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-gamepad text-sky-500"></i> AI 신역량 검사 (게임형 면접)
+                    </h2>
+                    <p class="text-sm md:text-base text-slate-500 mt-1">실제 AI 면접에서는 무의식적인 인지 능력과 행동 패턴을 분석하기 위해 뇌과학 기반의 게임을 진행합니다. 원하는 게임을 선택해 체험해보세요.</p>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5">
+                    <!-- 가위바위보 -->
+                    <div onclick="startGame('rps')" class="group border border-slate-200 rounded-2xl p-5 flex flex-col items-center text-center hover:border-sky-400 hover:shadow-md transition cursor-pointer bg-white relative overflow-hidden">
+                        <div class="w-14 h-14 bg-green-100 text-green-500 rounded-xl flex items-center justify-center text-3xl mb-3 group-hover:scale-110 transition-transform"><i class="fa-regular fa-hand-scissors"></i></div>
+                        <h3 class="font-bold text-base text-slate-800 mb-1">가위바위보</h3>
+                        <p class="text-xs text-slate-400 font-medium">인지제어능력</p>
+                    </div>
+                    
+                    <!-- 도형 회전하기 -->
+                    <div onclick="startGame('rotation')" class="group border border-slate-200 rounded-2xl p-5 flex flex-col items-center text-center hover:border-sky-400 hover:shadow-md transition cursor-pointer bg-white">
+                        <div class="w-14 h-14 bg-blue-100 text-blue-500 rounded-xl flex items-center justify-center text-3xl mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-rotate"></i></div>
+                        <h3 class="font-bold text-base text-slate-800 mb-1">도형 회전하기</h3>
+                        <p class="text-xs text-slate-400 font-medium">공간지각능력</p>
+                    </div>
+
+                    <!-- 약속 정하기 -->
+                    <div onclick="startGame('schedule')" class="group border border-slate-200 rounded-2xl p-5 flex flex-col items-center text-center hover:border-sky-400 hover:shadow-md transition cursor-pointer bg-white">
+                        <div class="w-14 h-14 bg-yellow-100 text-yellow-500 rounded-xl flex items-center justify-center text-3xl mb-3 group-hover:scale-110 transition-transform"><i class="fa-regular fa-calendar-check"></i></div>
+                        <h3 class="font-bold text-base text-slate-800 mb-1">약속 정하기</h3>
+                        <p class="text-xs text-slate-400 font-medium">정보처리/추리력</p>
+                    </div>
+
+                    <!-- 길 만들기 -->
+                    <div onclick="startGame('path')" class="group border border-slate-200 rounded-2xl p-5 flex flex-col items-center text-center hover:border-sky-400 hover:shadow-md transition cursor-pointer bg-white">
+                        <div class="w-14 h-14 bg-purple-100 text-purple-500 rounded-xl flex items-center justify-center text-3xl mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-route"></i></div>
+                        <h3 class="font-bold text-base text-slate-800 mb-1">길 만들기</h3>
+                        <p class="text-xs text-slate-400 font-medium">계획 및 문제해결력</p>
+                    </div>
+
+                    <!-- 마법약 만들기 -->
+                    <div onclick="startGame('potion')" class="group border border-slate-200 rounded-2xl p-5 flex flex-col items-center text-center hover:border-sky-400 hover:shadow-md transition cursor-pointer bg-white">
+                        <div class="w-14 h-14 bg-pink-100 text-pink-500 rounded-xl flex items-center justify-center text-3xl mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-flask"></i></div>
+                        <h3 class="font-bold text-base text-slate-800 mb-1">마법약 만들기</h3>
+                        <p class="text-xs text-slate-400 font-medium">연역적 추론능력</p>
+                    </div>
+
+                    <!-- 고양이 술래잡기 -->
+                    <div onclick="startGame('cat')" class="group border border-slate-200 rounded-2xl p-5 flex flex-col items-center text-center hover:border-sky-400 hover:shadow-md transition cursor-pointer bg-white">
+                        <div class="w-14 h-14 bg-orange-100 text-orange-500 rounded-xl flex items-center justify-center text-3xl mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-cat"></i></div>
+                        <h3 class="font-bold text-base text-slate-800 mb-1">고양이 술래잡기</h3>
+                        <p class="text-xs text-slate-400 font-medium">단기 작업기억력</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="step-3" class="hidden flex-col gap-6 max-w-2xl mx-auto w-full">
+            <div class="bg-white rounded-3xl border border-sky-100 shadow-xl p-6 md:p-8 flex flex-col relative overflow-hidden min-h-[500px]">
+                
+                <!-- Game Header (Timer, Score) -->
+                <div class="w-full flex justify-between items-center mb-4">
+                    <div class="bg-sky-100 text-sky-700 px-4 py-1.5 rounded-full text-sm font-bold shadow-sm flex items-center gap-2">
+                        <span id="active-game-title">게임 제목</span> <span class="text-sky-300">|</span> Round <span id="game-round">1</span>/<span id="game-max-round">5</span>
+                    </div>
+                    <div class="text-slate-500 font-bold text-sm bg-slate-50 px-4 py-1.5 rounded-full border border-slate-200">
+                        점수: <span id="game-score" class="text-sky-500 text-lg">0</span>
+                    </div>
+                </div>
+
+                <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden shadow-inner mb-6">
+                    <div id="game-timer-bar" class="h-full bg-sky-500 w-full transition-all duration-75 ease-linear"></div>
+                </div>
+
+                <!-- GAME CONTAINERS (Only one is visible at a time) -->
+                <div id="game-area-container" class="flex-1 flex flex-col items-center justify-center w-full">
+                    
+                    <!-- 1. RPS (가위바위보) -->
+                    <div id="game-ui-rps" class="hidden w-full flex-col items-center">
+                        <div class="text-sm font-bold text-slate-400 mb-4 uppercase">상대방(AI)이 낸 패</div>
+                        <div id="rps-ai-hand" class="text-8xl mb-6 drop-shadow-md">✊</div>
+                        <div id="rps-command" class="text-2xl md:text-3xl font-extrabold px-12 py-4 rounded-3xl bg-slate-50 border-4 border-slate-200 shadow-sm text-center mb-8 w-full">지시어</div>
+                        <div class="grid grid-cols-3 gap-3 md:gap-4 w-full">
+                            <button onclick="handleGameInput('rps', 'scissors')" class="py-6 bg-white border-2 border-slate-200 rounded-2xl text-4xl hover:border-sky-500 hover:bg-sky-50 transition-all shadow-sm">✌️</button>
+                            <button onclick="handleGameInput('rps', 'rock')" class="py-6 bg-white border-2 border-slate-200 rounded-2xl text-4xl hover:border-sky-500 hover:bg-sky-50 transition-all shadow-sm">✊</button>
+                            <button onclick="handleGameInput('rps', 'paper')" class="py-6 bg-white border-2 border-slate-200 rounded-2xl text-4xl hover:border-sky-500 hover:bg-sky-50 transition-all shadow-sm">✋</button>
+                        </div>
+                    </div>
+
+                    <!-- 2. Rotation (도형 회전) -->
+                    <div id="game-ui-rotation" class="hidden w-full flex-col items-center">
+                        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-center mb-6 w-full">
+                            <div class="text-sm font-bold text-slate-600 mb-2">기준 도형을 <span class="text-sky-600 font-extrabold text-lg">오른쪽으로 90도 (↻)</span> 회전한 모양을 찾으세요.</div>
+                            <div class="flex justify-center mt-4">
+                                <div id="rot-target-grid" class="grid-3x3 w-24 h-24 p-1 bg-white border-2 border-slate-300 rounded-lg"></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-4 w-full">
+                            <button onclick="handleGameInput('rotation', 0)" class="flex justify-center p-4 bg-white border-2 border-slate-200 rounded-2xl hover:border-sky-500 hover:bg-sky-50 transition-all shadow-sm">
+                                <div id="rot-opt-0" class="grid-3x3 w-16 h-16 pointer-events-none"></div>
+                            </button>
+                            <button onclick="handleGameInput('rotation', 1)" class="flex justify-center p-4 bg-white border-2 border-slate-200 rounded-2xl hover:border-sky-500 hover:bg-sky-50 transition-all shadow-sm">
+                                <div id="rot-opt-1" class="grid-3x3 w-16 h-16 pointer-events-none"></div>
+                            </button>
+                            <button onclick="handleGameInput('rotation', 2)" class="flex justify-center p-4 bg-white border-2 border-slate-200 rounded-2xl hover:border-sky-500 hover:bg-sky-50 transition-all shadow-sm">
+                                <div id="rot-opt-2" class="grid-3x3 w-16 h-16 pointer-events-none"></div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Schedule (약속 정하기) -->
+                    <div id="game-ui-schedule" class="hidden w-full flex-col items-center">
+                        <div class="text-center font-bold text-slate-700 mb-4 bg-yellow-50 text-yellow-700 py-2 px-6 rounded-xl border border-yellow-200">
+                            모두가 만날 수 있는 요일을 고르세요!
+                        </div>
+                        <div class="w-full bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm mb-6">
+                            <table class="w-full text-center text-sm">
+                                <thead class="bg-slate-50 border-b border-slate-200 font-bold text-slate-600">
+                                    <tr><th class="py-2">이름</th><th class="py-2">월</th><th class="py-2">화</th><th class="py-2">수</th><th class="py-2">목</th><th class="py-2">금</th></tr>
+                                </thead>
+                                <tbody id="schedule-tbody" class="font-medium text-slate-700 divide-y divide-slate-100">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="grid grid-cols-5 gap-2 w-full">
+                            <button onclick="handleGameInput('schedule', 0)" class="py-3 bg-white border-2 border-slate-200 rounded-xl font-bold hover:border-sky-500 hover:text-sky-600 transition-all">월</button>
+                            <button onclick="handleGameInput('schedule', 1)" class="py-3 bg-white border-2 border-slate-200 rounded-xl font-bold hover:border-sky-500 hover:text-sky-600 transition-all">화</button>
+                            <button onclick="handleGameInput('schedule', 2)" class="py-3 bg-white border-2 border-slate-200 rounded-xl font-bold hover:border-sky-500 hover:text-sky-600 transition-all">수</button>
+                            <button onclick="handleGameInput('schedule', 3)" class="py-3 bg-white border-2 border-slate-200 rounded-xl font-bold hover:border-sky-500 hover:text-sky-600 transition-all">목</button>
+                            <button onclick="handleGameInput('schedule', 4)" class="py-3 bg-white border-2 border-slate-200 rounded-xl font-bold hover:border-sky-500 hover:text-sky-600 transition-all">금</button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Path (길 만들기) -->
+                    <div id="game-ui-path" class="hidden w-full flex-col items-center">
+                        <div class="text-sm font-bold text-slate-500 mb-2">방향키를 눌러 깃발(<i class="fa-solid fa-flag text-rose-500"></i>)까지 이동하세요!</div>
+                        <div id="path-grid" class="grid-4x4 p-2 bg-slate-200 rounded-xl shadow-inner mb-6 relative">
+                            <!-- Cells injected dynamically -->
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 w-48 mx-auto">
+                            <div></div>
+                            <button onclick="handleGameInput('path', 'up')" class="p-4 bg-white border-2 border-slate-200 rounded-xl text-xl hover:bg-sky-50 active:bg-sky-200 shadow-sm"><i class="fa-solid fa-caret-up"></i></button>
+                            <div></div>
+                            <button onclick="handleGameInput('path', 'left')" class="p-4 bg-white border-2 border-slate-200 rounded-xl text-xl hover:bg-sky-50 active:bg-sky-200 shadow-sm"><i class="fa-solid fa-caret-left"></i></button>
+                            <button onclick="handleGameInput('path', 'down')" class="p-4 bg-white border-2 border-slate-200 rounded-xl text-xl hover:bg-sky-50 active:bg-sky-200 shadow-sm"><i class="fa-solid fa-caret-down"></i></button>
+                            <button onclick="handleGameInput('path', 'right')" class="p-4 bg-white border-2 border-slate-200 rounded-xl text-xl hover:bg-sky-50 active:bg-sky-200 shadow-sm"><i class="fa-solid fa-caret-right"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- 5. Potion (마법약 만들기/추론) -->
+                    <div id="game-ui-potion" class="hidden w-full flex-col items-center">
+                        <div class="w-full bg-slate-50 border border-slate-200 p-6 rounded-2xl text-center mb-6">
+                            <div class="text-sm text-slate-500 font-bold mb-4">다음 마법약의 무게를 비교하여 가장 무거운 약을 찾으세요.</div>
+                            <div id="potion-logic-text" class="text-lg font-extrabold text-slate-800 space-y-2">
+                                <p>🔴 빨간약이 🔵 파란약보다 무겁다.</p>
+                                <p>🔵 파란약이 🟢 초록약보다 무겁다.</p>
+                            </div>
+                        </div>
+                        <div class="text-center font-bold text-slate-700 mb-3">가장 무거운 마법약은?</div>
+                        <div class="grid grid-cols-3 gap-4 w-full">
+                            <button onclick="handleGameInput('potion', 'red')" class="py-4 bg-white border-2 border-rose-200 rounded-xl font-bold text-rose-500 hover:bg-rose-50 hover:border-rose-400 transition-all shadow-sm text-2xl">🔴</button>
+                            <button onclick="handleGameInput('potion', 'blue')" class="py-4 bg-white border-2 border-blue-200 rounded-xl font-bold text-blue-500 hover:bg-blue-50 hover:border-blue-400 transition-all shadow-sm text-2xl">🔵</button>
+                            <button onclick="handleGameInput('potion', 'green')" class="py-4 bg-white border-2 border-green-200 rounded-xl font-bold text-green-500 hover:bg-green-50 hover:border-green-400 transition-all shadow-sm text-2xl">🟢</button>
+                        </div>
+                    </div>
+
+                    <!-- 6. Cat (고양이 술래잡기) -->
+                    <div id="game-ui-cat" class="hidden w-full flex-col items-center">
+                        <div class="bg-orange-50 text-orange-600 px-4 py-2 rounded-xl border border-orange-200 font-bold text-sm mb-4">
+                            방금 전(1턴 전) 고양이의 위치와 현재 위치가 같은가요?
+                        </div>
+                        <div id="cat-grid" class="grid-3x3 w-48 h-48 p-2 bg-white border-2 border-slate-300 rounded-xl mb-6 mx-auto">
+                            <!-- 9 cells -->
+                            <div class="cell cell-empty"></div><div class="cell cell-empty"></div><div class="cell cell-empty"></div>
+                            <div class="cell cell-empty"></div><div class="cell cell-empty"></div><div class="cell cell-empty"></div>
+                            <div class="cell cell-empty"></div><div class="cell cell-empty"></div><div class="cell cell-empty"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 w-full max-w-sm">
+                            <button onclick="handleGameInput('cat', true)" class="py-4 bg-white border-2 border-emerald-200 rounded-xl font-extrabold text-emerald-600 hover:bg-emerald-50 hover:border-emerald-500 transition-all shadow-sm text-lg flex justify-center items-center gap-2">
+                                <i class="fa-solid fa-circle-check"></i> 같다 (O)
+                            </button>
+                            <button onclick="handleGameInput('cat', false)" class="py-4 bg-white border-2 border-rose-200 rounded-xl font-extrabold text-rose-600 hover:bg-rose-50 hover:border-rose-500 transition-all shadow-sm text-lg flex justify-center items-center gap-2">
+                                <i class="fa-solid fa-xmark"></i> 다르다 (X)
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Feedback Overlay (O/X) -->
+                <div id="game-feedback-overlay" class="hidden absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-20">
+                    <div id="game-feedback-icon" class="transform scale-150 transition-transform"></div>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="step-4" class="hidden flex-col gap-6">
+            <!-- Loading Indicator -->
+            <div id="ai-loading" class="bg-white p-12 rounded-3xl shadow-xl border border-sky-100 text-center space-y-5 my-10">
+                <div class="relative w-20 h-20 mx-auto">
+                    <div class="absolute inset-0 border-4 border-sky-200 rounded-full"></div>
+                    <div class="absolute inset-0 border-4 border-sky-500 rounded-full border-t-transparent animate-spin"></div>
+                    <i class="fa-solid fa-brain text-3xl text-sky-500 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"></i>
+                </div>
+                <div>
+                    <h3 class="text-xl font-bold text-slate-800">AI가 인지 행동 데이터를 분석 중입니다...</h3>
+                    <p class="text-sm text-slate-500 mt-2">반응 속도, 정답률, 인지 유연성을 종합하여 깐깐하게 평가합니다.</p>
+                </div>
+            </div>
+
+            <!-- Result Dashboard -->
+            <div id="ai-result-content" class="hidden flex-col gap-6">
+                <!-- Header -->
+                <div class="bg-white p-6 md:p-8 rounded-3xl border border-sky-100 shadow-lg text-center relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-4">
+                        <span id="res-game-badge" class="bg-sky-100 text-sky-700 text-xs px-3 py-1 rounded-full font-bold">플레이한 게임</span>
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-800 mb-2 mt-4"><span id="res-student-name">학생</span>님의 인지 역량 분석 결과</h2>
+                    
+                    <div class="inline-block mt-4 bg-slate-50 px-10 py-6 rounded-2xl border border-slate-200 shadow-inner">
+                        <div class="text-sm text-slate-500 mb-1 font-bold">AI 산출 종합점수</div>
+                        <div class="text-6xl font-extrabold text-sky-500" id="res-total-score">
+                            0<span class="text-2xl text-slate-400"> / 100</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analysis Grid -->
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Metrics -->
+                    <div class="bg-white p-6 md:p-8 rounded-3xl border border-sky-100 shadow-lg flex flex-col justify-center">
+                        <h3 class="font-bold text-slate-800 text-lg border-b border-slate-100 pb-3 mb-5"><i class="fa-solid fa-chart-line text-sky-500 mr-2"></i>세부 행동 측정 지표</h3>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
+                                <span class="text-sm font-bold text-slate-600">평가 역량</span>
+                                <span class="text-sm font-bold text-sky-600" id="res-capability">인지 제어력</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
+                                <span class="text-sm font-bold text-slate-600">정답률 (정확도)</span>
+                                <span class="text-base font-extrabold text-emerald-600" id="res-accuracy">0%</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
+                                <span class="text-sm font-bold text-slate-600">평균 반응 속도</span>
+                                <span class="text-base font-extrabold text-purple-600" id="res-speed">0.00초</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI Feedback & SSI Highlight -->
+                    <div class="bg-white p-6 md:p-8 rounded-3xl border border-sky-100 shadow-lg flex flex-col gap-4">
+                        <h3 class="font-bold text-slate-800 text-lg border-b border-slate-100 pb-2"><i class="fa-solid fa-robot text-sky-500 mr-2"></i>AI 피드백</h3>
+                        <div class="bg-sky-50 p-4 rounded-xl border border-sky-200">
+                            <p id="feedback-detail" class="text-sm text-slate-700 leading-relaxed font-medium">분석 결과를 불러오는 중입니다...</p>
+                        </div>
+
+                        <!-- SSI Critical Thinking Box -->
+                        <div class="mt-auto bg-amber-50 border border-amber-200 p-4 rounded-xl">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                                <span class="text-xs font-bold text-amber-700 uppercase">SSI 비판적 사고 (공정성)</span>
+                            </div>
+                            <p id="ssi-text" class="text-xs text-slate-600 leading-relaxed">
+                                인지 검사 게임의 점수가 낮다고 해서 실제 학교 생활이나 업무에서 무조건 실패하는 것은 아닙니다. 
+                                <strong>마우스 클릭 속도나 처음 보는 게임 방식에 대한 적응력 차이가 점수에 영향을 미치진 않았을까요?</strong> AI의 수치화된 평가 기준이 개인의 잠재력을 100% 공정하게 측정할 수 있는지 고민해봅시다.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex justify-center mt-4">
+                    <button onclick="backToMenu()" class="px-8 py-4 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl shadow-lg transition flex items-center gap-2 transform hover:-translate-y-1">
+                        <i class="fa-solid fa-gamepad"></i> 다른 역량 게임 체험하기
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="custom-modal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] items-center justify-center p-4 transition-opacity">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl text-center space-y-5 transform scale-100 transition-transform">
+            <div class="text-sky-500 text-6xl mb-2 drop-shadow-md mx-auto flex justify-center"><i class="fa-solid fa-circle-exclamation"></i></div>
+            <h3 class="text-xl font-bold text-slate-800" id="modal-title">안내</h3>
+            <p class="text-sm text-slate-500 leading-relaxed font-medium" id="modal-message">메시지 내용</p>
+            <button onclick="closeModal()" class="w-full py-3.5 mt-2 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl transition shadow-md">확인</button>
+        </div>
+    </div>
+
+    <script>
+        function showModal(title, msg) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-message').innerText = msg;
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+        }
+
+        function switchStep(stepNum) {
+            document.querySelectorAll('section').forEach(sec => {
+                sec.classList.add('hidden'); sec.classList.remove('flex');
+            });
+            const target = document.getElementById(`step-${stepNum}`);
+            if (target) {
+                target.classList.remove('hidden'); target.classList.add('flex');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        function goToGameSelection() {
+            const nameInput = document.getElementById('student-name').value.trim();
+            if (!nameInput) {
+                showModal("입력 확인", "원활한 평가를 위해 지원자 이름을 먼저 입력해주세요.");
+                return;
+            }
+            switchStep(2);
+        }
+
+        function backToMenu() {
+            switchStep(2);
+        }
+
+        // --- Game Config & Global State ---
+        const GAME_CONFIG = {
+            rps: { title: "가위바위보", capability: "인지 제어력 (전두엽 실행기능)", rounds: 10, time: 3000,
+                   aiDesc: "충동을 억제하고 변화하는 지시어(이기기/지기)에 맞춰 역방향 규칙을 빠르게 적용하는 역량",
+                   ssiDesc: "단순한 마우스 클릭 속도나 순간적인 당황함이 '충동 조절' 및 '실행 기능' 부족으로 낮게 평가되는 것이 과연 정당할까요? 운동 신경의 차이를 인지 능력으로 오해할 수 있는 한계를 생각해 봅시다." },
+            rotation: { title: "도형 회전하기", capability: "공간 지각 능력", rounds: 5, time: 5000,
+                   aiDesc: "머릿속에서 2D/3D 이미지를 회전시키고 시각적 정보를 빠르게 재구성하는 역량",
+                   ssiDesc: "모니터 크기나 화면 해상도, 눈의 피로도와 같은 외부 환경 요소가 점수에 영향을 미치진 않았을까요? 평면 화면에서의 문제 풀이 속도가 3차원 공간 지각력을 100% 대변하는지 고민해 봅시다." },
+            schedule: { title: "약속 정하기", capability: "정보 처리 및 추리력", rounds: 5, time: 6000,
+                   aiDesc: "다수의 조건(여러 사람의 일정)을 동시에 탐색하고 모순되지 않는 최적의 대안을 도출하는 역량",
+                   ssiDesc: "복잡한 표를 화면으로 빠르게 읽어내는 '시각적 정보 탐색 속도'가 사람마다 다릅니다. 표를 읽는 속도가 늦다고 해서 실제 상황에서의 '문제 해결 및 상황 조율 능력'까지 부족하다고 단정 지을 수 있을까요?" },
+            path: { title: "길 만들기", capability: "계획 및 문제 해결력", rounds: 3, time: 8000,
+                   aiDesc: "주어진 장애물을 피하기 위해 다단계의 목표 지향적 행동을 계획하고 수행하는 역량",
+                   ssiDesc: "키보드 방향키 조작의 미숙함이나 미로 찾기 게임 자체에 대한 낯섦이 점수 하락으로 이어졌을 수 있습니다. 과거의 게임 경험 여부가 인지 평가 결과에 유리하게 작용한다면 공정한 면접일까요?" },
+            potion: { title: "마법약 만들기", capability: "연역적 추론 능력", rounds: 5, time: 6000,
+                   aiDesc: "제한된 명제(조건)들을 연결하여 숨겨진 참과 거짓을 논리적으로 이끌어내는 역량",
+                   ssiDesc: "'A>B, B>C'와 같은 기호적 추론을 기계적 인터페이스로 푸는 것에 익숙하지 않은 사람도 있습니다. 긴장된 상태에서 실수로 다른 버튼을 눌렀을 때, 이를 단순한 '논리력 부족'으로 깎아내리는 것은 타당할까요?" },
+            cat: { title: "고양이 술래잡기", capability: "작업 기억력 (N-Back)", rounds: 10, time: 3500,
+                   aiDesc: "새로운 정보를 지속적으로 업데이트하며, 이전 정보를 일정 시간 동안 머릿속에 유지하는 단기 기억 역량",
+                   ssiDesc: "단기 기억력이 다소 부족하더라도 꼼꼼한 메모 습관을 통해 뛰어난 학업 및 업무 성과를 내는 사람들이 많습니다. 기억력 하나로 인간의 전체적인 '학습 잠재력'을 재단하는 것이 옳은지 토론해 봅시다." }
+        };
+
+        let currentActiveGame = null;
+        let currentRound = 1;
+        let gameScore = 0;
+        let roundStartTime = 0;
+        let gameTimerInterval = null;
+        let isWaitingForInput = false;
+        
+        let gameResults = { correctCount: 0, totalReactionTime: 0 };
+        let gameSpecificState = {}; // Holds temp logic data for the active round
+
+        function startGame(type) {
+            if (!GAME_CONFIG[type]) return;
+            
+            currentActiveGame = type;
+            const config = GAME_CONFIG[type];
+            
+            // Reset Stats
+            currentRound = 1;
+            gameScore = 0;
+            gameResults = { correctCount: 0, totalReactionTime: 0 };
+            
+            // Setup UI
+            document.getElementById('active-game-title').innerText = config.title;
+            document.getElementById('game-max-round').innerText = config.rounds;
+            document.getElementById('game-score').innerText = '0';
+            
+            // Hide all game UIs, show target
+            document.querySelectorAll('#game-area-container > div').forEach(div => div.classList.add('hidden'));
+            document.getElementById(`game-ui-${type}`).classList.remove('hidden');
+            document.getElementById(`game-ui-${type}`).classList.add('flex');
+            
+            switchStep(3);
+            setTimeout(() => { startRound(); }, 500); // Small delay for UX
+        }
+
+        function startRound() {
+            const config = GAME_CONFIG[currentActiveGame];
+            if (currentRound > config.rounds) {
+                endGameProcess();
+                return;
+            }
+
+            document.getElementById('game-round').innerText = currentRound;
+            document.getElementById('game-feedback-overlay').classList.add('hidden');
+            
+            // Reset & Start Timer
+            let timeLeft = config.time;
+            const timerBar = document.getElementById('game-timer-bar');
+            timerBar.style.width = '100%';
+            timerBar.className = 'h-full bg-sky-500 w-full transition-all duration-75 ease-linear';
+
+            // Initialize specific game logic
+            initSpecificGameRound(currentActiveGame);
+
+            isWaitingForInput = true;
+            roundStartTime = Date.now();
+            clearInterval(gameTimerInterval);
+
+            gameTimerInterval = setInterval(() => {
+                const elapsed = Date.now() - roundStartTime;
+                timeLeft = config.time - elapsed;
+                
+                if (timeLeft <= 0) {
+                    clearInterval(gameTimerInterval);
+                    timerBar.style.width = '0%';
+                    handleGameInput(currentActiveGame, null); // Timeout
+                } else {
+                    const percentage = (timeLeft / config.time) * 100;
+                    timerBar.style.width = `${percentage}%`;
+                    if (percentage < 30) timerBar.classList.replace('bg-sky-500', 'bg-rose-500');
+                }
+            }, 16);
+        }
+
+        function handleGameInput(gameType, userInput) {
+            if (!isWaitingForInput || gameType !== currentActiveGame) return;
+            isWaitingForInput = false;
+            clearInterval(gameTimerInterval);
+
+            const config = GAME_CONFIG[currentActiveGame];
+            const reactionTime = userInput !== null ? (Date.now() - roundStartTime) : config.time;
+            
+            // Validate specific game logic
+            let isCorrect = validateSpecificGameResult(gameType, userInput);
+
+            // Score Calculation
+            if (isCorrect) {
+                let roundScore = 100 / config.rounds; // Base score per round
+                // Speed bonus (up to 20% extra if answered in first 30% of time)
+                let speedBonus = 0;
+                if (reactionTime < config.time * 0.3) {
+                    speedBonus = (roundScore * 0.2) * (1 - (reactionTime / (config.time * 0.3)));
+                }
+                gameScore += (roundScore + speedBonus);
+                gameResults.correctCount++;
+            }
+            gameResults.totalReactionTime += reactionTime;
+
+            // UI Updates
+            document.getElementById('game-score').innerText = Math.min(100, Math.floor(gameScore));
+            
+            // Feedback Visual
+            const overlay = document.getElementById('game-feedback-overlay');
+            const overlayIcon = document.getElementById('game-feedback-icon');
+            overlay.classList.remove('hidden');
+            
+            if (isCorrect) {
+                overlayIcon.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-500 text-8xl drop-shadow-lg"></i>';
+            } else {
+                overlayIcon.innerHTML = '<i class="fa-solid fa-circle-xmark text-rose-500 text-8xl drop-shadow-lg"></i>';
+            }
+
+            // Next Round
+            setTimeout(() => {
+                currentRound++;
+                startRound();
+            }, 700);
+        }
+
+        
+        function initSpecificGameRound(type) {
+            if (type === 'rps') {
+                const hands = ['rock', 'scissors', 'paper'];
+                const emojis = { rock: '✊', scissors: '✌️', paper: '✋' };
+                const cmds = [
+                    { t: 'win', txt: '이기세요!', bg: 'bg-blue-50', c: 'text-blue-600', b: 'border-blue-300' },
+                    { t: 'lose', txt: '지세요!', bg: 'bg-rose-50', c: 'text-rose-600', b: 'border-rose-300' },
+                    { t: 'tie', txt: '비기세요!', bg: 'bg-emerald-50', c: 'text-emerald-600', b: 'border-emerald-300' }
+                ];
+                gameSpecificState.aiHand = hands[Math.floor(Math.random() * hands.length)];
+                gameSpecificState.cmd = cmds[Math.floor(Math.random() * cmds.length)];
+                
+                document.getElementById('rps-ai-hand').innerText = emojis[gameSpecificState.aiHand];
+                const cmdEl = document.getElementById('rps-command');
+                cmdEl.innerText = gameSpecificState.cmd.txt;
+                cmdEl.className = `text-2xl md:text-3xl font-extrabold px-12 py-4 rounded-3xl border-4 shadow-sm text-center mb-8 w-full ${gameSpecificState.cmd.bg} ${gameSpecificState.cmd.c} ${gameSpecificState.cmd.b}`;
+            } 
+            
+            else if (type === 'rotation') {
+                // Generate a random 3x3 binary matrix
+                let baseMatrix = Array(9).fill(0).map(() => Math.random() > 0.6 ? 1 : 0);
+                // Ensure at least 3 blocks are filled so it's a visible shape
+                if (baseMatrix.reduce((a,b)=>a+b,0) < 3) baseMatrix[0] = baseMatrix[4] = baseMatrix[8] = 1;
+
+                // Function to rotate 3x3 flat array 90 deg clockwise
+                const rotate90 = (arr) => [arr[6], arr[3], arr[0], arr[7], arr[4], arr[1], arr[8], arr[5], arr[2]];
+                const targetMatrix = rotate90(baseMatrix);
+                
+                // Create 3 options
+                let options = [targetMatrix, rotate90(targetMatrix), rotate90(rotate90(targetMatrix))];
+                // Shuffle options
+                for (let i = options.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [options[i], options[j]] = [options[j], options[i]];
+                }
+                gameSpecificState.correctIdx = options.findIndex(opt => JSON.stringify(opt) === JSON.stringify(targetMatrix));
+
+                // Render grids
+                const renderGrid = (id, mat) => {
+                    const el = document.getElementById(id);
+                    el.innerHTML = mat.map(v => `<div class="cell ${v ? 'cell-filled' : 'cell-empty'}"></div>`).join('');
+                };
+                renderGrid('rot-target-grid', baseMatrix);
+                renderGrid('rot-opt-0', options[0]);
+                renderGrid('rot-opt-1', options[1]);
+                renderGrid('rot-opt-2', options[2]);
+            }
+
+            else if (type === 'schedule') {
+                const names = ['김철수', '이영희', '박지민'];
+                let matrix = Array(3).fill(null).map(() => Array(5).fill('X'));
+                // Pick one day (0-4) where everyone is 'O'
+                gameSpecificState.correctDay = Math.floor(Math.random() * 5);
+                
+                for (let r = 0; r < 3; r++) {
+                    for (let c = 0; c < 5; c++) {
+                        if (c === gameSpecificState.correctDay) matrix[r][c] = 'O';
+                        else {
+                            // Randomly make it O or X, but ensure not ALL are O on this day
+                            matrix[r][c] = Math.random() > 0.4 ? 'O' : 'X';
+                        }
+                    }
+                }
+                // Double check to ensure only the target day is all 'O'
+                for (let c = 0; c < 5; c++) {
+                    if (c !== gameSpecificState.correctDay && matrix[0][c]==='O' && matrix[1][c]==='O' && matrix[2][c]==='O') {
+                        matrix[Math.floor(Math.random()*3)][c] = 'X'; // Break it
+                    }
+                }
+
+                let html = '';
+                for (let i=0; i<3; i++) {
+                    html += `<tr><td class="py-2 bg-slate-50 font-bold border-r border-slate-100">${names[i]}</td>`;
+                    for(let d=0; d<5; d++) {
+                        const col = matrix[i][d] === 'O' ? 'text-emerald-500 font-bold' : 'text-slate-300';
+                        html += `<td class="py-2 ${col}">${matrix[i][d]}</td>`;
+                    }
+                    html += `</tr>`;
+                }
+                document.getElementById('schedule-tbody').innerHTML = html;
+            }
+
+            else if (type === 'path') {
+                // Simplified 4x4 Grid. 0: empty, 1: wall, 2: end. Player always starts 0,0. Target always 3,3.
+                // Generate a random simple path.
+                gameSpecificState.pos = {r: 0, c: 0};
+                let grid = Array(16).fill(0);
+                grid[15] = 2; // End
+                // Add 3 random walls not blocking the corners
+                let walls = 0;
+                while(walls < 4) {
+                    let r = Math.floor(Math.random()*16);
+                    if (r !== 0 && r !== 15 && r !== 1 && r !== 4 && grid[r] === 0) { grid[r] = 1; walls++; }
+                }
+                gameSpecificState.grid = grid;
+                renderPathGrid();
+            }
+
+            else if (type === 'potion') {
+                // Generate logic: A > B, B > C. Therefore A is heaviest.
+                const colors = [{id: 'red', name: '🔴 빨간약'}, {id: 'blue', name: '🔵 파란약'}, {id: 'green', name: '🟢 초록약'}];
+                // Shuffle colors for rank 1, 2, 3
+                for (let i = colors.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [colors[i], colors[j]] = [colors[j], colors[i]];
+                }
+                gameSpecificState.correct = colors[0].id;
+                
+                // Construct sentences
+                const sentences = [
+                    `${colors[0].name}이(가) ${colors[1].name}보다 무겁다.`,
+                    `${colors[1].name}이(가) ${colors[2].name}보다 무겁다.`
+                ];
+                // Randomize order of sentences
+                if(Math.random() > 0.5) sentences.reverse();
+                
+                document.getElementById('potion-logic-text').innerHTML = `<p>${sentences[0]}</p><p>${sentences[1]}</p>`;
+            }
+
+            else if (type === 'cat') {
+                // 1-Back Memory.
+                let targetPos = Math.floor(Math.random() * 9);
+                // 40% chance to match the previous position if round > 1
+                if (currentRound > 1 && Math.random() < 0.4) {
+                    targetPos = gameSpecificState.lastPos;
+                }
+                gameSpecificState.currentPos = targetPos;
+                
+                const cells = document.querySelectorAll('#cat-grid .cell');
+                cells.forEach(c => { c.className = 'cell cell-empty'; c.innerHTML = ''; });
+                
+                cells[targetPos].className = 'cell cell-cat scale-110';
+                cells[targetPos].innerHTML = '🐱';
+            }
+        }
+
+        function renderPathGrid() {
+            const container = document.getElementById('path-grid');
+            let html = '';
+            for(let i=0; i<16; i++) {
+                const isPlayer = (i === gameSpecificState.pos.r * 4 + gameSpecificState.pos.c);
+                if (isPlayer) html += `<div class="path-cell path-player"><i class="fa-solid fa-child-reaching text-sky-600"></i></div>`;
+                else if (gameSpecificState.grid[i] === 1) html += `<div class="path-cell path-wall"></div>`;
+                else if (gameSpecificState.grid[i] === 2) html += `<div class="path-cell path-end"><i class="fa-solid fa-flag text-rose-500"></i></div>`;
+                else html += `<div class="path-cell"></div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function validateSpecificGameResult(type, input) {
+            if (input === null) return false; // Time out
+            
+            if (type === 'rps') {
+                const ai = gameSpecificState.aiHand;
+                const cmd = gameSpecificState.cmd.t;
+                let correctHand = ai;
+                if (cmd === 'win') {
+                    if (ai === 'rock') correctHand = 'paper';
+                    if (ai === 'scissors') correctHand = 'rock';
+                    if (ai === 'paper') correctHand = 'scissors';
+                } else if (cmd === 'lose') {
+                    if (ai === 'rock') correctHand = 'scissors';
+                    if (ai === 'scissors') correctHand = 'paper';
+                    if (ai === 'paper') correctHand = 'rock';
+                }
+                return input === correctHand;
+            }
+            
+            else if (type === 'rotation') {
+                return input === gameSpecificState.correctIdx;
+            }
+            
+            else if (type === 'schedule') {
+                return input === gameSpecificState.correctDay;
+            }
+            
+            else if (type === 'path') {
+                // For path, input is direction. We evaluate step-by-step.
+                // Wait, the path game needs multiple inputs per round. 
+                // To fit the engine, let's treat ONE movement as ONE round? No, let's auto-handle internal movement.
+                // If it reaches target, return true. If hits wall, return false.
+                let nr = gameSpecificState.pos.r, nc = gameSpecificState.pos.c;
+                if(input === 'up') nr--; if(input === 'down') nr++;
+                if(input === 'left') nc--; if(input === 'right') nc++;
+                
+                if (nr < 0 || nr > 3 || nc < 0 || nc > 3) return false; // Out of bounds = fail
+                const idx = nr * 4 + nc;
+                if (gameSpecificState.grid[idx] === 1) return false; // Wall = fail
+                
+                gameSpecificState.pos = {r: nr, c: nc};
+                renderPathGrid();
+
+                if (gameSpecificState.grid[idx] === 2) return true; // Reached goal = success
+                
+                // Still moving... Keep waiting. Don't end round.
+                isWaitingForInput = true; // Restore wait state
+                return null; // Special case: don't process score yet
+            }
+
+            else if (type === 'potion') {
+                return input === gameSpecificState.correct;
+            }
+
+            else if (type === 'cat') {
+                const isMatch = (currentRound > 1) && (gameSpecificState.currentPos === gameSpecificState.lastPos);
+                gameSpecificState.lastPos = gameSpecificState.currentPos; // Save for next round
+                
+                // First round is always "No prior data", so we expect 'false' (다르다) or we just pass it automatically.
+                // Let's expect 'false' on round 1.
+                if (currentRound === 1) return input === false;
+                
+                return input === isMatch;
+            }
+            return false;
+        }
+
+        // Override handleGameInput slightly for Path game to not skip rounds prematurely
+        const originalHandleGameInput = handleGameInput;
+        handleGameInput = function(gameType, userInput) {
+            if (!isWaitingForInput) return;
+            if (gameType === 'path') {
+                const res = validateSpecificGameResult(gameType, userInput);
+                if (res === null) return; // Ignore score processing, keep playing
+                
+                // Process pass/fail manually to match engine
+                isWaitingForInput = false;
+                clearInterval(gameTimerInterval);
+                const config = GAME_CONFIG[currentActiveGame];
+                const reactionTime = Date.now() - roundStartTime;
+                
+                if (res === true) {
+                    gameScore += (100 / config.rounds);
+                    gameResults.correctCount++;
+                }
+                gameResults.totalReactionTime += reactionTime;
+                
+                document.getElementById('game-score').innerText = Math.floor(gameScore);
+                
+                const overlay = document.getElementById('game-feedback-overlay');
+                const overlayIcon = document.getElementById('game-feedback-icon');
+                overlay.classList.remove('hidden');
+                overlayIcon.innerHTML = res ? '<i class="fa-solid fa-circle-check text-emerald-500 text-8xl"></i>' : '<i class="fa-solid fa-circle-xmark text-rose-500 text-8xl"></i>';
+                
+                setTimeout(() => { currentRound++; startRound(); }, 700);
+            } else {
+                originalHandleGameInput(gameType, userInput);
+            }
+        };
+
+        function endGameProcess() {
+            switchStep(4);
+            setTimeout(() => { generateEvaluation(); }, 2500);
+        }
+
+        function generateEvaluation() {
+            document.getElementById('ai-loading').classList.add('hidden');
+            const resContent = document.getElementById('ai-result-content');
+            resContent.classList.remove('hidden'); resContent.classList.add('flex');
+
+            const name = document.getElementById('student-name').value || "학생";
+            const config = GAME_CONFIG[currentActiveGame];
+            
+            document.getElementById('res-student-name').innerText = name;
+            document.getElementById('res-game-badge').innerText = config.title;
+            document.getElementById('res-capability').innerText = config.capability;
+
+            const finalScore = Math.min(100, Math.floor(gameScore));
+            const accuracy = Math.round((gameResults.correctCount / config.rounds) * 100);
+            // Average reaction time calculation (excluding pathfinding as it takes multiple clicks)
+            let avgRxn = (gameResults.totalReactionTime / config.rounds / 1000).toFixed(2);
+            if(currentActiveGame === 'path') avgRxn = (gameResults.totalReactionTime / gameResults.correctCount / 1000).toFixed(2) || "0.00";
+
+            // Count Up Animation
+            let displayScore = 0;
+            const scoreEl = document.getElementById('res-total-score');
+            const scoreTimer = setInterval(() => {
+                displayScore += 2;
+                if (displayScore >= finalScore) {
+                    displayScore = finalScore;
+                    clearInterval(scoreTimer);
+                }
+                scoreEl.innerHTML = `${displayScore}<span class="text-2xl text-slate-400"> / 100</span>`;
+            }, 20);
+
+            document.getElementById('res-accuracy').innerText = `${accuracy}% (${gameResults.correctCount}/${config.rounds}개)`;
+            document.getElementById('res-speed').innerText = `${avgRxn}초`;
+
+            // Logic for qualitative feedback based on Score
+            let feedback = "";
+            let color = "";
+            if (accuracy < 60) {
+                color = "text-rose-600";
+                feedback = `[보완 필요] 정답률이 다소 낮습니다. AI는 이러한 패턴을 분석해 <span class="font-bold border-b border-rose-300 pb-0.5">'${config.aiDesc}'</span>이(가) 다소 부족하다고 판단하여 감점 요인으로 적용했습니다.`;
+            } else if (avgRxn > (config.time/1000 * 0.6) && currentActiveGame !== 'path') {
+                color = "text-orange-600";
+                feedback = `[속도 지연] 정확도는 양호하나 의사결정을 내리기까지 시간이 지연되었습니다. AI 역량 검사는 <span class="font-bold border-b border-orange-300 pb-0.5">'${config.aiDesc}'</span>의 신속성을 직무/학업 적합성과 연결하여 평가하므로 감점 요인이 되었습니다.`;
+            } else if (finalScore >= 80) {
+                color = "text-sky-600";
+                feedback = `[우수] 매우 훌륭합니다! 높은 정확도와 빠른 반응 속도를 기록했습니다. 이는 주어진 과제에서 <span class="font-bold border-b border-sky-300 pb-0.5">'${config.aiDesc}'</span>이(가) 매우 뛰어나다는 것을 의미합니다.`;
+            } else {
+                color = "text-emerald-600";
+                feedback = `[양호] 안정적이고 무난한 인지 행동 패턴을 보여주었습니다. <span class="font-bold border-b border-emerald-300 pb-0.5">'${config.aiDesc}'</span>을(를) 더 빠르고 정확하게 규칙에 적용하는 연습을 통해 점수를 올릴 수 있습니다.`;
+            }
+            
+            document.getElementById('feedback-detail').innerHTML = `<span class="${color} font-bold mr-1">분석 결과:</span> ${feedback}`;
+
+            // Inject Specific SSI text
+            document.getElementById('ssi-text').innerHTML = `<strong>[${config.title} 평가의 맹점]</strong><br>${config.ssiDesc}`;
+        }
+    </script>
+</body>
+</html>
